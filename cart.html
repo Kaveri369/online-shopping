@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Your Cart | Aurora Luxe</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+      .cart-item {
+          background: var(--secondary-bg);
+          border: 1px solid rgba(255,255,255,0.05);
+          border-radius: 12px;
+          margin-bottom: 15px;
+          padding: 15px 20px;
+          transition: all 0.3s ease;
+      }
+      .cart-item:hover {
+          background: rgba(255,255,255,0.05);
+          border-color: rgba(212, 175, 55, 0.3);
+      }
+  </style>
+</head>
+
+<body class="dark-theme">
+
+<nav class="navbar navbar-expand-lg navbar-dark glass-nav">
+  <div class="container-fluid px-4 pe-4">
+    <span class="navbar-brand fw-bold">AURORA <span class="text-gold">LUXE</span></span>
+    <div class="ms-auto">
+        <a href="index.html" class="btn btn-outline-gold rounded-pill pe-3 ps-3">← Back to Shop</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container mt-5" style="max-width: 800px;">
+  <div class="d-flex justify-content-between align-items-end mb-4 border-bottom border-secondary pb-3">
+    <h2 class="fw-bold mb-0 text-white">Your Shopping Cart</h2>
+  </div>
+
+  <div id="cartList" class="mb-4">
+      <!-- Injected via JS -->
+  </div>
+
+  <div class="premium-card p-4 d-flex justify-content-between align-items-center mb-5 element-hidden" id="checkoutSection" style="display:none !important;">
+      <h3 class="mb-0 text-white">Total: <span id="total" class="text-gold fw-bold">₹0</span></h3>
+      <button onclick="checkout()" class="btn btn-gold rounded-pill px-5 py-2 fs-5 shadow-gold">Proceed to Checkout</button>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  fetch('backend/get_cart.php')
+    .then(res => res.json())
+    .then(data => {
+      let total = 0;
+      let list = document.getElementById("cartList");
+      let checkoutSection = document.getElementById("checkoutSection");
+      
+      if (data.status === 'error') {
+          if(data.message && data.message.includes("Database")) {
+              list.innerHTML = `<div class="premium-card p-4 text-center text-danger fs-5 border border-danger">System Error: ${data.message}</div>`;
+          } else {
+              list.innerHTML = `<div class="premium-card p-4 text-center text-danger fs-5 border border-danger">Please <a href="login.html" class="text-gold">login</a> to view your cart.</div>`;
+          }
+          return;
+      }
+
+      if (data.length === 0) {
+          list.innerHTML = `<div class="premium-card p-5 text-center text-muted fs-4">Your cart is currently empty.</div>`;
+          return;
+      }
+
+      data.forEach(item => {
+        let div = document.createElement("div");
+        div.className = "cart-item d-flex justify-content-between align-items-center";
+        div.innerHTML = `
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-gold text-dark fs-6 rounded-pill px-3 py-2">x${item.quantity}</span>
+                <span class="fs-5 text-white">${item.name}</span>
+            </div>
+            <div class="d-flex align-items-center gap-4">
+                <span class="fs-5 text-gold fw-bold">₹${item.price}</span>
+                <button onclick="removeItem(${item.id})" class="btn btn-sm btn-outline-danger px-3 py-1 rounded-pill fw-bold">Remove</button>
+            </div>
+        `;
+        list.appendChild(div);
+        total += parseFloat(item.price) * item.quantity;
+      });
+
+      document.getElementById("total").innerText = `₹${total}`;
+      checkoutSection.style.setProperty('display', 'flex', 'important');
+    })
+    .catch(err => {
+        console.error("Cart error", err);
+        document.getElementById("cartList").innerHTML = `<div class="premium-card p-4 text-center text-danger fs-5 border border-danger">Network/Server Error: Could not connect to the database. Make sure MySQL is running and shopping_db is imported!</div>`;
+    });
+});
+
+function checkout(){
+  window.location.href = "payment.html";
+}
+
+function removeItem(cartId){
+  if(confirm("Are you sure you want to remove this item?")){
+    fetch('backend/remove_item.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `id=${cartId}`
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === 'success') {
+          // Simply reload the page to refresh the cart
+          window.location.reload();
+      } else {
+          alert('Error removing item');
+      }
+    });
+  }
+}
+</script>
+
+</body>
+</html>
